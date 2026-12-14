@@ -32,6 +32,10 @@ static const uint16_t SCALE_MASK[] = {
     (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 6) | (1 << 8) | (1 << 9) | (1 << 11), /* DIMWH */
 };
 
+static void lg_start(void);                    /* the groovebox (logic.c, at the end of this file) */
+static void lg_stop(void);
+static void lg_tick(uint32_t n);
+
 #define KB_SILENT 255u
 static uint32_t kb_prev;
 static volatile uint8_t kb_boot_hold;    /* #137: set from power-on to the end of the splash (main.c): the keys sound nothing,
@@ -917,6 +921,7 @@ static void seq_start(void)
     song.playing = 1;
     slicer_start();                                /* slicer.c: its step 0 with the sequencer's */
     perf_start();                                  /* perform.c: its 1/16 grid too */
+    lg_start();                                    /* logic.c: the groovebox from its bar 1 */
 }
 
 static void seq_release(track_t *t)
@@ -949,6 +954,7 @@ static void seq_stop(void)
     }
     chain_stop();
     motion_end();
+    lg_stop();
 }
 
 /* play one step: TIE extends, REST releases, NOTE (re)triggers its notes, then its lane hits (their GM
@@ -1146,6 +1152,8 @@ static __attribute__((noinline)) void seq_play(track_t *t, uint32_t idx, uint32_
     const step_t *s = &seq_steps(t)[idx];
     const motion_store_t *m = chain_motion(t);
     uint32_t skip = SEQ_ROLLED, i, k;
+    if (lg_owns(t))
+        return;                                     /* the groovebox plays this track (logic.c) */
     if (seq_miss(t, s, idx))
         skip = SEQ_MISS;
     if (m)
@@ -1483,6 +1491,7 @@ static void events_block(uint32_t n)
     chain_tick(clock_mode && chain.running ? midi_seq_preview(&trk[chain.clk], seq_n) : seq_n);
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], seq_n);
+    lg_tick(seq_n);                                   /* the groovebox (logic.c) */
     if (cin_flush)
         cin_record();
     if (song.playing)
@@ -1500,3 +1509,5 @@ static void events_block(uint32_t n)
     if (song.playing)
         song.tick++;
 }
+
+#include "logic.c"                 /* LOGIC GROOVEBOX: the generative tracks and the form */

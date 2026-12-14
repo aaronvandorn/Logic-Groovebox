@@ -1,0 +1,56 @@
+# Logic Groovebox: build the FM-1 package (.fwsc) and run the host tests on every push.
+# The JieLi toolchain (pkgman.jieliapp.com) and the three AC79 SDK files the package needs (gitee.com) are fetched here,
+# as BUILDING.md describes. The package is attached to the run as the artifact "logic-groovebox-fwsc".
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python packages (the UI font and icons are rasterized at build time)
+        run: pip install Pillow fonttools
+
+      - name: JieLi toolchain (clang 4.0.1 for pi32v2)
+        run: tools/get_toolchain.sh
+
+      - name: JieLi AC79 SDK (uboot.boot, cfg_tool.bin, cfg/eq_cfg_hw.bin)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+          cd "$HOME/fw-AC79_AIoT_SDK"
+          git sparse-checkout set cpu/wl82/tools
+          ls -l cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin
+
+      - name: Build the firmware
+        run: ./build.sh
+
+      - name: Host tests (groovebox, UI, regression)
+        run: |
+          HALI="-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ifirmware/src"
+          mkdir -p build/host build/ui_new/ppm build/ui_slot
+          cc -O2 -w $HALI -Ibuild/gen -o build/host/logic_test tests/logic_test.c -lm
+          build/host/logic_test build/host/logic.wav 48
+          cc -O1 -w $HALI -Ibuild/gen -o build/host/ui_test tests/ui_test.c -lm
+          build/host/ui_test
+          cc -O2 -w $HALI -Ibuild/gen -o build/host/regress tests/regress.c -lm
+          build/host/regress tests/golden.txt tests/cpu_baseline.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logic-groovebox-fwsc
+          path: |
+            build/felucca.fwsc
+            build/host/logic.wav

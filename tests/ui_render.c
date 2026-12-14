@@ -803,7 +803,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL, S_DETAIL_PLAYING, S_DETAIL_REST, S_DETAIL_DRUM, S_ROLL_MARKS, S_DRUM_MARKS, S_HELP_DETAIL,
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
-       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_COUNT };
+       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC,
+       S_LG_LOGIC, S_LG_RHYTHM, S_LG_MELODY, S_LG_MELODY3, S_LG_CHOIR, S_LG_VOWEL, S_LG_CLOCKS, S_LG_FORM, S_LG_SECTION, S_LG_VAMP,
+       S_LG_FEEL, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "auto_steps", "auto_add_chance", "automation", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_from_home", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -834,7 +836,9 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "detail_cond", "detail_fill", "auto_cond", "layer_glo_fill", "layer_seq_euclid", "layer_seq_euclid_drum",
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
-    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec"};
+    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec",
+    "lg_logic", "lg_rhythm", "lg_melody", "lg_melody3", "lg_choir", "lg_vowel", "lg_clocks", "lg_form", "lg_section", "lg_vamp",
+    "lg_feel"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1163,7 +1167,19 @@ static void setup(int s)
     case S_CHORD_KIT: eng(ENGI_DRUM); TSEL->p[P_CHRD] = CH_DIA3; go_title("CHORD"); break;
     case S_ARP: go_title("ARP"); break;
     case S_VOICE: go_title("VOICE"); break;
-    case S_CLOCK: go_title("CLOCK"); break;          /* (1.2: HOME > MIXER > CLOCK; up to 1.1.5 GLO > GLOBAL) */
+    case S_CLOCK: go_title("CLOCK"); break;
+    /* LOGIC GROOVEBOX (logic_params.c): its pages with the power-on roles (T1 RHYTHM, T2 T3 MELODY, T4 CHOIR) */
+    case S_LG_LOGIC: lg_defaults(); song.sel = 1; go_title("LOGIC"); break;
+    case S_LG_RHYTHM: lg_defaults(); song.sel = 0; lgsel.lane = 2; go_title("RHYTHM"); break;
+    case S_LG_MELODY: lg_defaults(); song.sel = 2; go_title("MELODY"); break;
+    case S_LG_MELODY3: lg_defaults(); song.sel = 2; go_title("MELODY 3"); break;
+    case S_LG_CHOIR: lg_defaults(); song.sel = 3; go_title("CHOIR"); break;
+    case S_LG_VOWEL: lg_defaults(); song.sel = 3; go_title("VOWEL"); break;
+    case S_LG_CLOCKS: lg_defaults(); lgsel.clk = 7; go_title("CLOCKS"); break;
+    case S_LG_FORM: lg_defaults(); lg.fon = 1; go_title("FORM"); break;
+    case S_LG_SECTION: lg_defaults(); lgsel.sec = 1; go_title("SECTION"); break;
+    case S_LG_VAMP: lg_defaults(); lgsel.sec = 1; go_title("VAMP"); break;
+    case S_LG_FEEL: lg_defaults(); lgsel.sec = 1; go_title("FEEL"); break;          /* (1.2: HOME > MIXER > CLOCK; up to 1.1.5 GLO > GLOBAL) */
     /* 1.2: the old SYSTEM page's items in the MENU: MIDI > MIDI IN (ROUT) on CH5-8; AUDIO > TUNE (-12 ct) selected;
      * SYSTEM > INFO (the USB state, the CPU load) */
     case S_MENU_MIDI: ui.menu = 1; ui.menu_sel = MI_MIDIIN; song.g[G_ROUTE] = 2; break;
@@ -1787,6 +1803,13 @@ static void sweep_columns(void)
             pal(UI_GREY_INDEX);
             eng(e);
             TSEL->p[P_ESYNC] = (int16_t)esync_pass;
+            if (PAGES[i].scope == SC_LOGIC) {            /* LOGIC GROOVEBOX: the role whose page it is */
+                uint32_t id = PAGES[i].id[0];
+                lg_defaults();
+                lg.t[song.sel % NTRK].role = (int16_t)(id >= LV_LANE && id <= LV_ACOFS ? LR_RHYTHM :
+                                                       id >= LV_MA && id <= LV_MCPLX ? LR_MELODY :
+                                                       id >= LV_CLEN && id <= LV_COCT ? LR_CHOIR : LR_OFF);
+            }
             ui.home = 0; ui.page = (uint8_t)i; page_entered();
             if (!page_visible(i)) continue;
             snprintf(name, sizeof name, "%s%s/%s%s", large_on ? "LARGE " : "", ENGINES[e]->name, PAGES[i].title,
@@ -1794,8 +1817,8 @@ static void sweep_columns(void)
             cur_name = name;
             for (c = 0; c < 4u; c++) {
                 int16_t *vp;
-                const param_desc_t *d = PAGES[i].scope == SC_GLOBAL || PAGES[i].scope == SC_TRACK || PAGES[i].scope == SC_ENGINE
-                                        ? page_desc(cur_page(), c, &vp) : 0;
+                const param_desc_t *d = PAGES[i].scope == SC_GLOBAL || PAGES[i].scope == SC_TRACK || PAGES[i].scope == SC_ENGINE ||
+                                        PAGES[i].scope == SC_LOGIC ? page_desc(cur_page(), c, &vp) : 0;
                 int32_t v, v0;
                 if (!d || !d->label || d->label[0] == '-' || PAGES[i].graph == GR_MOD) continue;
                 v0 = *vp;

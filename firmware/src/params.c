@@ -443,11 +443,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 /* ------------------------------------------------------------ pages --- */
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_COUNT };
-enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK };   /* SC_TRK: the TRACKS page (ui_input.c tracks_edit) */
+enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_LOGIC };   /* SC_LOGIC: the groovebox (logic_params.c) */   /* SC_TRK: the TRACKS page (ui_input.c tracks_edit) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_MOD, GR_PATS, GR_SONG, GR_TOOLS, GR_CHORD, GR_SLICES, GR_EVENTS,
        GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c) */
 
+#include "logic_params.c"         /* the groovebox's state and knob values (LV_*) */
 typedef struct {
     const char *title;
     uint8_t fam, scope, graph;
@@ -509,6 +510,27 @@ static const page_t PAGES[] = {
      * GLO > GLOBAL; its TUNE is MENU > AUDIO's now), again HOME (ui.c home_tap) */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},
     {"CLOCK", FAM_TRK, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, 0xFF}},
+    /* LOGIC GROOVEBOX (logic_params.c; appended: the indices above stay). ARP's taps after ARP 2: the track's ROLE,
+     * then its role's pages; GLO's after SONG: the clock bank, the key and the form */
+    {"LOGIC", FAM_ARP, SC_LOGIC, GR_NONE, {LV_ROLE, LV_KROOT, LV_KMODE, LV_FON}},
+    {"RHYTHM", FAM_ARP, SC_LOGIC, GR_NONE, {LV_LANE, LV_LA, LV_LOP, LV_LB}},
+    {"RHYTHM 2", FAM_ARP, SC_LOGIC, GR_NONE, {LV_LANE, LV_LACC, LV_LVEL, LV_LNUDGE}},
+    {"ACCENT", FAM_ARP, SC_LOGIC, GR_NONE, {LV_ACDIV, LV_ACOFS, 0xFF, 0xFF}},
+    {"MELODY", FAM_ARP, SC_LOGIC, GR_NONE, {LV_MA, LV_MOP, LV_MB, LV_MOCT}},
+    {"MELODY 2", FAM_ARP, SC_LOGIC, GR_NONE, {LV_MWAVE, LV_MRATE, LV_MPLEN, LV_MCHNG}},
+    {"MELODY 3", FAM_ARP, SC_LOGIC, GR_NONE, {LV_MLMODE, LV_MLEN, LV_MLINK, LV_MCPLX}},
+    {"CHOIR", FAM_ARP, SC_LOGIC, GR_NONE, {LV_CLEN, LV_CPEV, LV_CREV, LV_CCONT}},
+    {"CHOIR 2", FAM_ARP, SC_LOGIC, GR_NONE, {LV_CRANGE, LV_CLEAP, LV_CHARM, LV_CNOTE}},
+    {"CHOIR 3", FAM_ARP, SC_LOGIC, GR_NONE, {LV_CREST, LV_COCT, 0xFF, 0xFF}},
+    {"VOWEL", FAM_ARP, SC_LOGIC, GR_NONE, {LV_CVSTEP, LV_CVEV, LV_CVGL, LV_COPEN}},
+    {"CLOCKS", FAM_GLO, SC_LOGIC, GR_NONE, {LV_CSEL, LV_CRATE, LV_CMODE, LV_CROT}},
+    {"CLOCKS 2", FAM_GLO, SC_LOGIC, GR_NONE, {LV_CSEL, LV_CSTEPS, LV_CPULSE, 0xFF}},
+    {"FORM", FAM_GLO, SC_LOGIC, GR_NONE, {LV_FON, LV_CHART, LV_OLEN, LV_CUE}},
+    {"ORDER", FAM_GLO, SC_LOGIC, GR_NONE, {LV_OPOS, LV_OSEC, LV_OLEN, 0xFF}},
+    {"SECTION", FAM_GLO, SC_LOGIC, GR_NONE, {LV_SSEL, LV_SROOT, LV_SMODE, LV_SBARS}},
+    {"SECTION 2", FAM_GLO, SC_LOGIC, GR_NONE, {LV_SSEL, LV_SLEN, LV_SMAX, LV_SENTER}},
+    {"VAMP", FAM_GLO, SC_LOGIC, GR_NONE, {LV_SSEL, LV_SRULE, LV_SA, LV_SB}},
+    {"FEEL", FAM_GLO, SC_LOGIC, GR_NONE, {LV_SSEL, LV_SDENS, LV_SREG, LV_SCOL}},
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
@@ -524,6 +546,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
+    if (pg->scope == SC_LOGIC)
+        return lg_desc(id, valp);
     if (pg->scope == SC_GLOBAL) {
         *valp = &song.g[id];
         return &GP[id];

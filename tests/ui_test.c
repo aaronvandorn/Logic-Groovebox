@@ -170,6 +170,8 @@ static void ui_power_on(void)
     uint32_t i;
     memset(trk, 0, sizeof trk);
     memset(&song, 0, sizeof song);
+    memset(&lg, 0, sizeof lg);                    /* LOGIC GROOVEBOX: no roles (Felucca's behavior; its own test below) */
+    memset(&lgsel, 0, sizeof lgsel);
     memset(midi_lit_ms, 0, sizeof midi_lit_ms); midi_seen = 0;   /* (1.5.5: no MIDI IN light) */
     memset(&chain, 0, sizeof chain);
     step_record_mask = 0;
@@ -2757,6 +2759,70 @@ static int steps_but(const track_t *t, const step_t *ref, uint32_t at, const ste
     return 1;
 }
 static uint32_t auto_cur(void) { uint16_t rw[EV_ROWS]; return ev_cur(rw, 0); }
+/* LOGIC GROOVEBOX (logic_params.c): ARP's taps go on to the track's LOGIC page and its role's pages, GLO's to the clocks
+ * and the form; the knobs edit the selected track's, lane's, clock's and section's values; NEXT asks for a cue */
+static int test_logic_pages(void)
+{
+    static const char *const T1[6] = {"ARP", "ARP 2", "LOGIC", "RHYTHM", "RHYTHM 2", "ACCENT"};
+    static const char *const T4[7] = {"ARP", "ARP 2", "LOGIC", "CHOIR", "CHOIR 2", "CHOIR 3", "VOWEL"};
+    static const char *const G[10] = {"SONG", "CLOCKS", "CLOCKS 2", "FORM", "ORDER", "SECTION", "SECTION 2", "VAMP",
+                                      "FEEL", "SONG"};
+    int bad = 0, ok = 1;
+    uint32_t i;
+    ui_power_on();
+    lg_defaults();
+    frames(320);
+    for (i = 0; i < 7u; i++) {                         /* T1 RHYTHM: ARP ARP 2 LOGIC RHYTHM RHYTHM 2 ACCENT, ARP */
+        press(B_ARP); frames(320);
+        ok &= str_eq(cur_page()->title, T1[i % 6u]);
+    }
+    bad += check("LOGIC: T1 (RHYTHM): ARP taps ARP > ARP 2 > LOGIC > RHYTHM > RHYTHM 2 > ACCENT > ARP", ok);
+    ui_power_on(); lg_defaults(); frames(320);
+    song.sel = 3;
+    ok = 1;
+    for (i = 0; i < 8u; i++) {
+        press(B_ARP); frames(320);
+        ok &= str_eq(cur_page()->title, T4[i % 7u]);
+    }
+    bad += check("LOGIC: T4 (CHOIR): ARP taps on to CHOIR CHOIR 2 CHOIR 3 VOWEL; no RHYTHM or MELODY page", ok);
+    ui_power_on(); lg_defaults(); frames(320);
+    ok = 1;
+    for (i = 0; i < 10u; i++) {
+        press(B_GLO); frames(320);
+        ok &= str_eq(cur_page()->title, G[i]);
+    }
+    bad += check("LOGIC: GLO taps SONG > CLOCKS > CLOCKS 2 > FORM > ORDER > SECTION > SECTION 2 > VAMP > FEEL > SONG", ok);
+    /* the knobs: LOGIC's ROLE on T2, the RHYTHM lane's gate, a clock's rate, a section's root, NEXT */
+    ui_power_on(); lg_defaults(); frames(320);
+    song.sel = 1;
+    go_title("LOGIC"); frames(400);
+    turn(EN_K1, -1); frames(2);
+    ok = lg.t[1].role == LR_RHYTHM && lg.t[0].role == LR_RHYTHM;
+    turn(EN_K2, 1); frames(2);
+    ok &= lg.kroot == 3;
+    song.sel = 0;
+    go_title("RHYTHM"); frames(400);
+    turn(EN_K1, 2); frames(2);                         /* LANE: CLAP */
+    turn(EN_K3, 1); frames(2);                         /* its GATE: XOR -> NAND */
+    ok &= lgsel.lane == 2 && lg.t[0].lane[2][LN_OP] == LG_NAND && lg.t[0].lane[1][LN_OP] == LG_AND;
+    go_title("CLOCKS"); frames(400);
+    turn(EN_K1, 7); frames(2);
+    turn(EN_K2, -1); frames(2);
+    ok &= lgsel.clk == 7 && lg.clk[7][CK_RATE] == 1 && lg_clk_dirty;
+    go_title("SECTION"); frames(400);
+    turn(EN_K1, 1); frames(2);
+    turn(EN_K2, 2); frames(2);
+    ok &= lg.sec[1][SE_ROOT] == 5 && lg.sec[0][SE_ROOT] == 2;
+    go_title("FORM"); frames(400);
+    lg_cue_req = 0;
+    turn(EN_K4, 1); frames(2);
+    ok &= lg_cue_req == 1 && lgsel.cue == 0;           /* (NEXT springs back to --) */
+    ok &= motion.count == 0;                           /* (no automation of the groovebox's values) */
+    bad += check("LOGIC: knobs edit ROLE, KEY, a lane's gate, a clock's rate, a section's root; NEXT cues; no motion", ok);
+    memset(&lg, 0, sizeof lg);
+    return bad;
+}
+
 static int test_page_cycles(void)
 {
     static const char *const SAVE_CYC[6] = {"USER", "PRESETS", "PHRASES", "PROJECT", "TOOLS", "USER"};   /* (1.5, #173) */
@@ -2776,7 +2842,8 @@ static int test_page_cycles(void)
     for (i = 0; i < NPAGES; i++) {                       /* every page in a family its button reaches, and its LED */
         uint32_t f = PAGES[i].fam;
         ok &= f != FAM_SEQ || PAGES[i].graph == GR_ROLL || PAGES[i].graph == GR_EVENTS;
-        ok &= f != FAM_GLO || PAGES[i].graph == GR_SONG;   /* (1.2: GLO's only page) */
+        ok &= f != FAM_GLO || PAGES[i].graph == GR_SONG || PAGES[i].scope == SC_LOGIC;   /* (1.2: SONG; LOGIC GROOVEBOX:
+                                                                                         * then the clocks and the form) */
         ok &= f != FAM_TRK || PAGES[i].graph == GR_TRK || str_eq(PAGES[i].title, "CLOCK");   /* HOME's: MIXER CLOCK */
         ok &= PAGES[i].graph != GR_TRK || f == FAM_TRK;
         ui_power_on(); ui.home = 0; ui.page = (uint8_t)i; page_entered();
@@ -2816,12 +2883,13 @@ static int test_page_cycles(void)
     open_family(FAM_SEQ); ok &= cur_page()->graph == GR_ROLL;
     open_family(FAM_ENV); ok &= str_eq(cur_page()->title, "ENV");
     open_family(FAM_SAVE); ok &= str_eq(cur_page()->title, "USER");
-    open_family(FAM_GLO); open_family(FAM_GLO);          /* SONG again (its only page) */
-    ok &= str_eq(cur_page()->title, "SONG");
-    go_home(); open_family(FAM_GLO); ok &= str_eq(cur_page()->title, "SONG");
+    open_family(FAM_GLO); open_family(FAM_GLO);          /* (LOGIC GROOVEBOX: SONG, then the clock bank) */
+    ok &= str_eq(cur_page()->title, "CLOCKS");
+    go_home(); open_family(FAM_GLO); ok &= str_eq(cur_page()->title, "CLOCKS");   /* (remembered) */
     for (i = 0; i < 256u; i++) {                         /* any remembered index (the old GLOBAL 25, SYSTEM 27, ..) */
         go_home(); ui.fam_last[FAM_GLO] = (uint8_t)i; open_family(FAM_GLO);
-        ok &= str_eq(cur_page()->title, "SONG") && ui.fam_last[FAM_GLO] == ui.page;
+        ok &= (str_eq(cur_page()->title, "SONG") || (i < NPAGES && PAGES[i].fam == FAM_GLO && ui.page == i)) &&
+              ui.fam_last[FAM_GLO] == ui.page;            /* (LOGIC GROOVEBOX: a GLO page of its own is remembered) */
         go_home(); ui.fam_last[FAM_TRK] = (uint8_t)i; press(B_HOME);
         ok &= cur_page()->graph == GR_TRK && !ui.home;
     }
@@ -2968,8 +3036,8 @@ static int test_product_ux(void)
     ui_power_on();
     frames(320);                                       /* (taps further apart than a double tap: #83) */
     press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "SONG");
-    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "SONG") && cur_page()->fam == FAM_GLO && !ui.home;
-    go_title("CLOCK"); press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "SONG");
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "CLOCKS") && cur_page()->fam == FAM_GLO && !ui.home;
+    go_title("CLOCK"); press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "CLOCKS");   /* (remembered) */
     bad += check("1.2: GLO opens SONG directly, again SONG (no GLOBAL, no SYSTEM, no MIXER)", ok);
     go_home(); btn_down(B_SEQ); frames(500);
     ok = ui.layer == LAYER_SEQ && ui.home;
@@ -7257,7 +7325,7 @@ static int test_layer_lock(void)
     btn_down(B_GLO); frames(500);
     ok &= ui.layer == LAYER_GLO && !ui.lock;
     btn_up(B_GLO); frame();
-    ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "SONG");
+    ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "CLOCKS");   /* (LOGIC GROOVEBOX: GLO's second page) */
     press(B_SCL);
     lay_combo(B_SCL, white(2));
     key_up(white(2)); btn_up(B_SCL); frame(); frames(400);
@@ -10066,6 +10134,7 @@ int main(void)
     bad += test_head_slot();
     bad += test_product_ux();
     bad += test_page_cycles();
+    bad += test_logic_pages();
     bad += test_mono_screens();
     bad += test_roll();
     bad += test_soak_cards();
