@@ -1219,6 +1219,12 @@ static uint32_t graph_signature(void)
     }
     if (pg->graph == GR_MOD)
         h ^= (mod_ui_slot + 1u) * 40503u;
+    if (pg->graph == GR_LGRHY) {                     /* the groovebox's voice: its values, the clocks, the step playing */
+        h = fnv(h, &lg, sizeof lg);
+        h = fnv(h, lgr.pat, sizeof lgr.pat);
+        h ^= (uint32_t)lgsel.lane * 40503u + (uint32_t)(lgr.tr[song.sel % NTRK].shift + 1) * 7919u;
+        h ^= song.playing && lgr.running && lgr.T ? ((lgr.T - 1u) / (LG_PPQ / 4u) + 1u) * 2654435761u : 0u;
+    }
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
     if (pg->graph == GR_SLOTS) {                     /* (a checksum over each slot) */
@@ -2230,6 +2236,81 @@ static void graph_song(void)
                      i < 4u ? "[K3] ADD SECTION" : "[SAVE] PROJECT A-D", T_MID, T_SURF, x0 - 10 - SG_X0);
     }
 }
+/* LOGIC GROOVEBOX > RHYTHM, RHYTHM 2 (logic_params.c): the selected drum voice over the bar playing (stopped: bar 1).
+ * Its name, and its logic as words (CLK A THEME, the gate TEXT, CLK B ACCENT); row A: clock A's pulses (THEME), row B:
+ * clock B's (ACCENT), the gate's row: the hits (TEXT; on the accent clock, of an ACC voice, a REC mark over); the step
+ * playing framed through the three. Under it all eight voices' hits small, the selected on a RAISE row; the bar on the
+ * left. Rows and hits from logic.c lg_pulse / lg_lane_hit: what is drawn is what plays */
+#define LGR_X0 40                                   /* the first step column (12 px each, as the drum grid) */
+static void graph_lgrhy(void)
+{
+    uint32_t k = song.sel % NTRK, l = (uint32_t)lgsel.lane % LG_NLANE, i, bar = 0, now = 0xFFFFFFFFu;
+    const int16_t *ln = lg.t[k].lane[l];
+    uint32_t a = (uint32_t)ln[LN_A], b = (uint32_t)ln[LN_B], op = (uint32_t)ln[LN_OP] % LG_NOPS;
+    int32_t x, s0;
+    char num[8];
+    if (song.playing && lgr.running && lgr.T) {
+        now = (lgr.T - 1u) / (LG_PPQ / 4u);
+        bar = now / 16u;
+    }
+    s0 = (int32_t)(bar * 16u);
+    /* the name; the logic as words, right-aligned */
+    cv_text_on(10, 1, &AF_M, N_LANE[l], T_TEXT, T_SURF);
+    {
+        const char *sa = N_LGSRC[a % NELEM(N_LGSRC)], *so = N_LGOP[op], *sb = N_LGSRC[b % NELEM(N_LGSRC)];
+        int32_t w = text_w(&AF_S, sa) + 5 + text_w(&AF_S, so) + 5 + text_w(&AF_S, sb);
+        x = 230 - w;
+        x = cv_text_on(x, 4, &AF_S, sa, T_THEME, T_SURF) + 5;
+        x = cv_text_on(x, 4, &AF_S, so, T_TEXT, T_SURF) + 5;
+        cv_text_on(x, 4, &AF_S, sb, T_ACCENT, T_SURF);
+    }
+    cv_text_on(10, 21, &AF_S, "A", T_THEME, T_SURF);
+    cv_text_on(10, 35, &AF_S, "B", T_ACCENT, T_SURF);
+    cv_text_on(10, 51, &AF_S, op == LG_OFF ? "OFF" : "OUT", T_MID, T_SURF);
+    for (i = 0; i < 16u; i++) {
+        int32_t s = s0 + (int32_t)i;
+        int acc = 0;
+        uint16_t dot = i % 4u == 0u ? T_MID : T_DIM;
+        x = LGR_X0 + (int32_t)i * 12;
+        if (lg_pulse(a, s)) cv_rrect(x, 24, 10, 10, 2, T_THEME, T_SURF);
+        else cv_rect(x + 4, 28, 2, 2, dot);
+        if (lg_pulse(b, s)) cv_rrect(x, 38, 10, 10, 2, T_ACCENT, T_SURF);
+        else cv_rect(x + 4, 42, 2, 2, dot);
+        if (lg_lane_hit(k, l, (uint32_t)s, &acc)) {
+            cv_rrect(x, 53, 10, 12, 2, T_TEXT, T_SURF);
+            if (ln[LN_ACC] && acc)
+                cv_rect(x, 67, 10, 2, T_REC);        /* (under: the hit's own colour stays the hit's) */
+        } else {
+            cv_rect(x + 4, 58, 2, 2, dot);
+        }
+        if ((uint32_t)s == now)
+            cv_frame(x - 1, 22, 12, 45, T_MID);
+    }
+    /* all eight voices, small */
+    cv_text_on(10, 78, &AF_S, "BAR", T_MID, T_SURF);
+    {
+        uint32_t n = bar + 1u, j = 0;
+        char t[4];
+        do { t[j++] = (char)('0' + n % 10u); n /= 10u; } while (n && j < 3u);
+        for (i = 0; i < j; i++) num[i] = t[j - 1u - i];
+        num[j] = 0;
+    }
+    cv_text_on(10, 92, &AF_S, num, T_TEXT, T_SURF);
+    for (i = 0; i < LG_NLANE; i++) {
+        int32_t y = 74 + (int32_t)i * 6;
+        uint32_t j;
+        if (i == l)
+            cv_rrect(LGR_X0 - 3, y + 1, 196, 5, 2, T_RAISE, T_SURF);
+        for (j = 0; j < 16u; j++) {
+            int32_t s = s0 + (int32_t)j;
+            x = LGR_X0 + (int32_t)j * 12;
+            if (lg_lane_hit(k, i, (uint32_t)s, 0))
+                cv_rect(x + 1, y + 2, 8, 3, (uint32_t)s == now ? T_ACCENT : i == l ? T_TEXT : T_THEME);   /* (3 px apart) */
+            else if (j % 4u == 0u)
+                cv_rect(x + 4, y + 3, 2, 1, T_DIM);
+        }
+    }
+}
 static void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -2294,6 +2375,10 @@ static void draw_graph(void)
             break;
         case GR_SLCR:
             graph_slicer(t, c);
+            break;
+        case GR_LGRHY:
+            cv_oy = 0;
+            graph_lgrhy();
             break;
         case GR_INS:
             graph_insert(t, c);

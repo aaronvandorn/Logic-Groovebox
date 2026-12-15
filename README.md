@@ -33,8 +33,8 @@ The groovebox pages come after Felucca's own pages in two button cycles. Tap a b
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
 | LOGIC | ROLE (OFF / RHYTHM / MELODY / CHOIR) | KEY | MODE | FORM on/off |
-| RHYTHM | LANE (KICK … BELL) | CLK A | GATE | CLK B |
-| RHYTHM 2 | LANE | ACC (follows the accent clock) | VEL | NUDGE (±4 steps) |
+| RHYTHM | CLK A | GATE | CLK B | VOICE (KICK … BELL) |
+| RHYTHM 2 | ACC (follows the accent clock) | VEL | NUDGE (±4 steps) | VOICE |
 | ACCENT | every N steps | offset | | |
 | MELODY | CLK A | GATE | CLK B | OCT |
 | MELODY 2 | LFO (SIN SQR SAW RND) | RATE | PATT (pattern length) | CHNG (chance of a new note) |
@@ -58,6 +58,19 @@ The groovebox pages come after Felucca's own pages in two button cycles. Tap a b
 | FEEL | SECT | DENS | REG | COLOR |
 
 With MENU > SYSTEM > HELP on, each of these pages shows a hint.
+
+On RHYTHM and RHYTHM 2, the panel under the knobs shows the selected voice over the bar that's playing (bar 1 when stopped):
+
+- clock A's pulses in the theme color and clock B's in the accent color;
+- the voice's hits in a bright row, with accented hits marked in red;
+- a frame on the step that's playing;
+- all eight voices in miniature underneath, with the selected one highlighted.
+
+The screen uses the same function as the sound, so it shows exactly what plays, including NUDGE and FORM's density changes.
+
+## Try it in the browser
+
+GitHub Actions also compiles the firmware to WebAssembly with Felucca's browser emulator (`web/emu`). It's the same code the FM-1 runs, with the same screens and sound. The build is published to the `gh-pages` branch, and with GitHub Pages set to that branch it's at <https://aaronvandorn.github.io/Logic-Groovebox/>. Click the FM-1's screen to start the audio, then press PLAY. The **i** button lists the keyboard shortcuts.
 
 ## How it plays
 

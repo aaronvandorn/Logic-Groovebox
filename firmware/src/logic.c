@@ -380,22 +380,37 @@ static void lg_play(track_t *t, uint32_t note, uint32_t vel, uint32_t ticks)
 }
 
 /* --------------------------------------------------------- RHYTHM --- */
+/* a clock's pulse at 1/16 step s from PLAY (the screen's rows A and B) */
+static int lg_pulse(uint32_t src, int32_t s)
+{
+    int e = 0;
+    if (src < LG_NCLK && s >= 0)
+        lg_clk(src, (uint32_t)s * (LG_PPQ / 4u), &e);
+    return e;
+}
+/* track k's lane l at 1/16 step s: does it play (A <gate> B of the pulses, NUDGE steps earlier, the gate moved by this
+ * bar's DENSITY); *acc: on the accent clock. What logic.c plays and what the RHYTHM page draws (ui_graph.c) */
+static int lg_lane_hit(uint32_t k, uint32_t l, uint32_t s, int *acc)
+{
+    const lg_track_t *c = &lg.t[k % NTRK];
+    const int16_t *ln = c->lane[l % LG_NLANE];
+    uint32_t op = lg_shift_op((uint32_t)ln[LN_OP], lgr.tr[k % NTRK].shift), ad = (uint32_t)lg_clamp(c->acdiv, 1, 32);
+    int32_t at = (int32_t)s - ln[LN_NUDGE];
+    if (acc)
+        *acc = s % ad == (uint32_t)lg_clamp(c->acofs, 0, 31) % ad;
+    if (op == LG_OFF || at < 0)
+        return 0;
+    return lg_gate(op, lg_pulse((uint32_t)ln[LN_A], at), lg_pulse((uint32_t)ln[LN_B], at));
+}
 static void lg_rhythm(track_t *t, const lg_track_t *c, uint32_t T)
 {
     uint32_t k = (uint32_t)(t - trk), l, step = T / (LG_PPQ / 4u);
-    uint32_t ad = (uint32_t)lg_clamp(c->acdiv, 1, 32), accented = step % ad == (uint32_t)lg_clamp(c->acofs, 0, 31) % ad;
     int32_t boost = 130 + ((int32_t)lgr.col - 50) * 2 / 5;  /* COLOR: the accent 1.1 .. 1.5 */
     lg_release_lanes(t);
     for (l = 0; l < LG_NLANE; l++) {
         const int16_t *ln = c->lane[l];
-        int32_t at = (int32_t)T - ln[LN_NUDGE] * (int32_t)(LG_PPQ / 4u);
-        int ea = 0, eb = 0, vel;
-        uint32_t op = lg_shift_op((uint32_t)ln[LN_OP], lgr.tr[k].shift);
-        if (op == LG_OFF || at < 0)
-            continue;
-        if ((uint32_t)ln[LN_A] < LG_NCLK) lg_clk((uint32_t)ln[LN_A], (uint32_t)at, &ea);
-        if ((uint32_t)ln[LN_B] < LG_NCLK) lg_clk((uint32_t)ln[LN_B], (uint32_t)at, &eb);
-        if (!lg_gate(op, ea, eb))
+        int accented, vel;
+        if (!lg_lane_hit(k, l, step, &accented))
             continue;
         vel = ln[LN_VEL];
         if (ln[LN_ACC])

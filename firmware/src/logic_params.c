@@ -121,7 +121,7 @@ enum {
 #define LU(l, a, b, d, u) {l, F_INT, a, b, d, 0, u}
 static const param_desc_t LGD[LV_COUNT] = {
     [LV_ROLE] = LE("ROLE", N_ROLE, 0),
-    [LV_LANE] = LE("LANE", N_LANE, 0),
+    [LV_LANE] = LE("VOICE", N_LANE, 0),
     [LV_LA] = LE("CLK A", N_LGSRC, 0),
     [LV_LOP] = LE("GATE", N_LGOP, LG_AND),
     [LV_LB] = LE("CLK B", N_LGSRC, 0),

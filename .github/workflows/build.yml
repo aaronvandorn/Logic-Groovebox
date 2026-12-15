@@ -54,3 +54,51 @@ jobs:
           path: |
             build/felucca.fwsc
             build/host/logic.wav
+
+  # The browser version: the firmware's sources compiled to WebAssembly (web/emu), tested in Node, and published to the
+  # gh-pages branch (Settings > Pages > Deploy from a branch: gh-pages, / (root) puts it at
+  # https://aaronvandorn.github.io/Logic-Groovebox/).
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python packages
+        run: pip install Pillow fonttools
+
+      - name: Generated tables, fonts and samples (build/gen; no JieLi toolchain needed)
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+
+      - uses: mymindstorm/setup-emsdk@v14
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build the browser version
+        run: |
+          sh web/emu/build.sh
+          touch build/emu/.nojekyll
+
+      - name: Test it in Node (boot, keys, PLAY, saves, determinism, cost)
+        continue-on-error: true
+        run: BENCH_MAX=1.0 node web/emu/emu_test.mjs build/emu/felucca.wasm
+
+      - name: Publish to gh-pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          cd build/emu
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Browser build of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

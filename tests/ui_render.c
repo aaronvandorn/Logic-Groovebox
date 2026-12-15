@@ -692,6 +692,8 @@ static void state(void)                          /* a playing song with steps on
 {
     uint32_t i;
     ui_power_on();
+    lgr.running = 0;                             /* (LOGIC GROOVEBOX: no bar playing but its own scene's) */
+    lgr.T = 0;
     seq_fill = 0;                                /* (1.5.5: GLO's FILL, held in layer_glo_fill only; */
     eu.on = 0;                                   /* SEQ TOOLS' EUCLID, open in layer_seq_euclid*) */
     if (large_on) ui_prefs |= PREF_LARGE;
@@ -804,7 +806,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
        S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC,
-       S_LG_LOGIC, S_LG_RHYTHM, S_LG_MELODY, S_LG_MELODY3, S_LG_CHOIR, S_LG_VOWEL, S_LG_CLOCKS, S_LG_FORM, S_LG_SECTION, S_LG_VAMP,
+       S_LG_LOGIC, S_LG_RHYTHM, S_LG_RHYTHM_PLAY, S_LG_RHYTHM2, S_LG_MELODY, S_LG_MELODY3, S_LG_CHOIR, S_LG_VOWEL, S_LG_CLOCKS, S_LG_FORM, S_LG_SECTION, S_LG_VAMP,
        S_LG_FEEL, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "auto_steps", "auto_add_chance", "automation", "drum",
@@ -837,7 +839,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
     "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec",
-    "lg_logic", "lg_rhythm", "lg_melody", "lg_melody3", "lg_choir", "lg_vowel", "lg_clocks", "lg_form", "lg_section", "lg_vamp",
+    "lg_logic", "lg_rhythm", "lg_rhythm_play", "lg_rhythm2", "lg_melody", "lg_melody3", "lg_choir", "lg_vowel", "lg_clocks", "lg_form", "lg_section", "lg_vamp",
     "lg_feel"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
@@ -1171,6 +1173,12 @@ static void setup(int s)
     /* LOGIC GROOVEBOX (logic_params.c): its pages with the power-on roles (T1 RHYTHM, T2 T3 MELODY, T4 CHOIR) */
     case S_LG_LOGIC: lg_defaults(); song.sel = 1; go_title("LOGIC"); break;
     case S_LG_RHYTHM: lg_defaults(); song.sel = 0; lgsel.lane = 2; go_title("RHYTHM"); break;
+    case S_LG_RHYTHM_PLAY:                         /* bar 2, its 7th 1/16 playing: the playhead, BAR 2 */
+        lg_defaults(); lgr.pat[7] = 0; lgr.sig[7] = 0xFFFFu; lg_clk_build(7);
+        song.sel = 0; lgsel.lane = 5; go_title("RHYTHM");
+        song.playing = 1; lgr.running = 1; lgr.T = 192u + 6u * 12u + 1u;
+        break;
+    case S_LG_RHYTHM2: lg_defaults(); song.sel = 0; lgsel.lane = 1; go_title("RHYTHM 2"); break;
     case S_LG_MELODY: lg_defaults(); song.sel = 2; go_title("MELODY"); break;
     case S_LG_MELODY3: lg_defaults(); song.sel = 2; go_title("MELODY 3"); break;
     case S_LG_CHOIR: lg_defaults(); song.sel = 3; go_title("CHOIR"); break;

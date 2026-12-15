@@ -56,8 +56,8 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"CLOCK", "[SELECT]TEMPO[GLO]HOLD: TAP"},
     /* LOGIC GROOVEBOX (logic_params.c) */
     {"LOGIC", "[K1]ROLE[K2]KEY[K3]MODE[K4]FORM"},
-    {"RHYTHM", "[K1]LANE[K2]CLOCK A[K3]GATE"},
-    {"RHYTHM 2", "[K1]LANE[K2]ACCENT[K3]VELOCITY"},
+    {"RHYTHM", "[K1]CLOCK A[K2]GATE[K3]CLOCK B"},
+    {"RHYTHM 2", "[K1]ACCENT[K2]VEL[K4]VOICE"},
     {"ACCENT", "[K1]EVERY[K2]OFFSET[ARP]MORE"},
     {"MELODY", "[K1]CLOCK A[K2]GATE[K3]CLOCK B"},
     {"MELODY 2", "[K1]LFO[K3]PATTERN[K4]CHANGE"},

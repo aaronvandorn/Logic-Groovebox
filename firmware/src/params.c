@@ -446,7 +446,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_LOGIC };   /* SC_LOGIC: the groovebox (logic_params.c) */   /* SC_TRK: the TRACKS page (ui_input.c tracks_edit) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_MOD, GR_PATS, GR_SONG, GR_TOOLS, GR_CHORD, GR_SLICES, GR_EVENTS,
-       GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c) */
+       GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS, GR_LGRHY };   /* (GR_LGRHY: the groovebox's drum voice, ui_graph.c) */   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c) */
 
 #include "logic_params.c"         /* the groovebox's state and knob values (LV_*) */
 typedef struct {
@@ -513,8 +513,8 @@ static const page_t PAGES[] = {
     /* LOGIC GROOVEBOX (logic_params.c; appended: the indices above stay). ARP's taps after ARP 2: the track's ROLE,
      * then its role's pages; GLO's after SONG: the clock bank, the key and the form */
     {"LOGIC", FAM_ARP, SC_LOGIC, GR_NONE, {LV_ROLE, LV_KROOT, LV_KMODE, LV_FON}},
-    {"RHYTHM", FAM_ARP, SC_LOGIC, GR_NONE, {LV_LANE, LV_LA, LV_LOP, LV_LB}},
-    {"RHYTHM 2", FAM_ARP, SC_LOGIC, GR_NONE, {LV_LANE, LV_LACC, LV_LVEL, LV_LNUDGE}},
+    {"RHYTHM", FAM_ARP, SC_LOGIC, GR_LGRHY, {LV_LA, LV_LOP, LV_LB, LV_LANE}},   /* one drum voice: its clocks and gate */
+    {"RHYTHM 2", FAM_ARP, SC_LOGIC, GR_LGRHY, {LV_LACC, LV_LVEL, LV_LNUDGE, LV_LANE}},
     {"ACCENT", FAM_ARP, SC_LOGIC, GR_NONE, {LV_ACDIV, LV_ACOFS, 0xFF, 0xFF}},
     {"MELODY", FAM_ARP, SC_LOGIC, GR_NONE, {LV_MA, LV_MOP, LV_MB, LV_MOCT}},
     {"MELODY 2", FAM_ARP, SC_LOGIC, GR_NONE, {LV_MWAVE, LV_MRATE, LV_MPLEN, LV_MCHNG}},

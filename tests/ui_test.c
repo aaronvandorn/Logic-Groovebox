@@ -2802,8 +2802,11 @@ static int test_logic_pages(void)
     ok &= lg.kroot == 3;
     song.sel = 0;
     go_title("RHYTHM"); frames(400);
-    turn(EN_K1, 2); frames(2);                         /* LANE: CLAP */
-    turn(EN_K3, 1); frames(2);                         /* its GATE: XOR -> NAND */
+    turn(EN_K4, 2); frames(2);                         /* VOICE: CLAP */
+    turn(EN_K2, 1); frames(2);                         /* its GATE: XOR -> NAND */
+    turn(EN_K1, 1); frames(2);                         /* its CLK A: VI -> VII */
+    turn(EN_K3, -1); frames(2);                        /* its CLK B: III -> II */
+    ok &= lg.t[0].lane[2][LN_A] == 6 && lg.t[0].lane[2][LN_B] == 1;
     ok &= lgsel.lane == 2 && lg.t[0].lane[2][LN_OP] == LG_NAND && lg.t[0].lane[1][LN_OP] == LG_AND;
     go_title("CLOCKS"); frames(400);
     turn(EN_K1, 7); frames(2);
