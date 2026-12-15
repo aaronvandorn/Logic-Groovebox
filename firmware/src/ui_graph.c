@@ -2237,11 +2237,18 @@ static void graph_song(void)
     }
 }
 /* LOGIC GROOVEBOX > RHYTHM, RHYTHM 2 (logic_params.c): the selected drum voice over the bar playing (stopped: bar 1).
- * Its name, and its logic as words (CLK A THEME, the gate TEXT, CLK B ACCENT); row A: clock A's pulses (THEME), row B:
+ * Its name, and its logic as words (CLK A lgr_col_a, the gate TEXT, CLK B ACCENT); row A: clock A's pulses, row B:
  * clock B's (ACCENT), the gate's row: the hits (TEXT; on the accent clock, of an ACC voice, a REC mark over); the step
  * playing framed through the three. Under it all eight voices' hits small, the selected on a RAISE row; the bar on the
  * left. Rows and hits from logic.c lg_pulse / lg_lane_hit: what is drawn is what plays */
 #define LGR_X0 40                                   /* the first step column (12 px each, as the drum grid) */
+static uint16_t lgr_col_a(void)                     /* clock A's colour: THEME, or (a grey THEME: GREY) OK's green, so the
+                                                     * two clocks are two colours */
+{
+    uint32_t c = ux.theme, r = c >> 11, g = (c >> 6) & 31u, b = c & 31u;
+    uint32_t hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    return hi - lo < 4u ? T_OK : T_THEME;
+}
 static void graph_lgrhy(void)
 {
     uint32_t k = song.sel % NTRK, l = (uint32_t)lgsel.lane % LG_NLANE, i, bar = 0, now = 0xFFFFFFFFu;
@@ -2249,6 +2256,7 @@ static void graph_lgrhy(void)
     uint32_t a = (uint32_t)ln[LN_A], b = (uint32_t)ln[LN_B], op = (uint32_t)ln[LN_OP] % LG_NOPS;
     int32_t x, s0;
     char num[8];
+    uint16_t ca = lgr_col_a();
     if (song.playing && lgr.running && lgr.T) {
         now = (lgr.T - 1u) / (LG_PPQ / 4u);
         bar = now / 16u;
@@ -2260,11 +2268,11 @@ static void graph_lgrhy(void)
         const char *sa = N_LGSRC[a % NELEM(N_LGSRC)], *so = N_LGOP[op], *sb = N_LGSRC[b % NELEM(N_LGSRC)];
         int32_t w = text_w(&AF_S, sa) + 5 + text_w(&AF_S, so) + 5 + text_w(&AF_S, sb);
         x = 230 - w;
-        x = cv_text_on(x, 4, &AF_S, sa, T_THEME, T_SURF) + 5;
+        x = cv_text_on(x, 4, &AF_S, sa, ca, T_SURF) + 5;
         x = cv_text_on(x, 4, &AF_S, so, T_TEXT, T_SURF) + 5;
         cv_text_on(x, 4, &AF_S, sb, T_ACCENT, T_SURF);
     }
-    cv_text_on(10, 21, &AF_S, "A", T_THEME, T_SURF);
+    cv_text_on(10, 21, &AF_S, "A", ca, T_SURF);
     cv_text_on(10, 35, &AF_S, "B", T_ACCENT, T_SURF);
     cv_text_on(10, 51, &AF_S, op == LG_OFF ? "OFF" : "OUT", T_MID, T_SURF);
     for (i = 0; i < 16u; i++) {
@@ -2272,7 +2280,7 @@ static void graph_lgrhy(void)
         int acc = 0;
         uint16_t dot = i % 4u == 0u ? T_MID : T_DIM;
         x = LGR_X0 + (int32_t)i * 12;
-        if (lg_pulse(a, s)) cv_rrect(x, 24, 10, 10, 2, T_THEME, T_SURF);
+        if (lg_pulse(a, s)) cv_rrect(x, 24, 10, 10, 2, ca, T_SURF);
         else cv_rect(x + 4, 28, 2, 2, dot);
         if (lg_pulse(b, s)) cv_rrect(x, 38, 10, 10, 2, T_ACCENT, T_SURF);
         else cv_rect(x + 4, 42, 2, 2, dot);
